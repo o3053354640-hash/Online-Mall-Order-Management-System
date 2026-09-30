@@ -1,0 +1,32 @@
+# 操作系统
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 编辑器
+.idea/
+.vscode/
+*.iml
+
+# 依赖与构建产物
+node_modules/
+dist/
+target/
+build/
+*.class
+*.jar
+*.war
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+logs/
+
+# 环境配置（含敏感信息）
+.env
+.env.local
+
+# 数据库 / 上传文件（按需放开）
+*.sql
+uploads/
