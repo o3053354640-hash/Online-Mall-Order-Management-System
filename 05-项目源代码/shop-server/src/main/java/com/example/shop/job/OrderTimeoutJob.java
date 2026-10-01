@@ -62,7 +62,7 @@ public class OrderTimeoutJob {
     }
 
     private void cancelUnpaid() {
-        List<OrderInfo> orders = orderMapper.findUnpaidBefore(LocalDateTime.now().minusMinutes(unpaidTimeoutMinutes));
+        List<OrderInfo> orders = orderMapper.findUnpaidBefore(unpaidTimeoutMinutes);
         for (OrderInfo order : orders) {
             try {
                 stateMachine.transition(order, OrderStatus.CANCELLED, null, "SYSTEM", "超时未支付，自动取消",

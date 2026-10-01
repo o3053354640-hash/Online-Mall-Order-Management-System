@@ -11,9 +11,9 @@ import java.util.List;
 
 public interface OrderMapper extends BaseMapper<OrderInfo> {
 
-    /** 超时未支付订单（定时任务用） */
-    @Select("SELECT * FROM orders WHERE status = 'PENDING_PAYMENT' AND created_at < #{before}")
-    List<OrderInfo> findUnpaidBefore(@Param("before") LocalDateTime before);
+    /** 超时未支付订单（定时任务用）。时间判定走数据库侧 NOW()，避免库内时间（DB 时区生成）与 JVM 本地时间不一致导致误判 */
+    @Select("SELECT * FROM orders WHERE status = 'PENDING_PAYMENT' AND created_at < DATE_SUB(NOW(), INTERVAL #{minutes} MINUTE)")
+    List<OrderInfo> findUnpaidBefore(@Param("minutes") long minutes);
 
     /** 超期未确认收货订单 */
     @Select("SELECT * FROM orders WHERE status = 'SHIPPED' AND shipped_at < #{before}")

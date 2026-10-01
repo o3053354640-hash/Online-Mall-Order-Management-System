@@ -1,0 +1,22 @@
+name: shop
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: shop-mysql
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: Root@123456
+      MYSQL_DATABASE: shop_order
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_general_ci
+      --default-time-zone=+08:00
+    ports:
+      - "3306:3306"
+    volumes:
+      - shop-mysql-data:/var/lib/mysql
+
+volumes:
+  shop-mysql-data:
+    name: shop-mysql-data
