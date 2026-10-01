@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { UploadRequestOptions } from 'element-plus'
 import { productApi, type ProductForm } from '../../api'
+import http from '../../api/http'
 import type { Category, Product, Sku } from '../../types'
 import { fmtMoney } from '../../utils/format'
 
@@ -12,6 +14,26 @@ const total = ref(0)
 const query = reactive({ page: 1, size: 10, name: '', status: '' })
 
 const STATUS_LABEL: Record<string, string> = { ON_SALE: '在售', OFF_SALE: '已下架' }
+
+async function uploadImage(
+  options: { file: File; onSuccess: (...args: any[]) => void; onError: (...args: any[]) => void },
+  onDone: (url: string) => void,
+) {
+  try {
+    const fd = new FormData()
+    fd.append('file', options.file)
+    const data = await http.post<{ url: string }>('/files/upload', fd)
+    onDone(data.url)
+    ElMessage.success('图片上传成功')
+    options.onSuccess(data)
+  } catch (e) {
+    options.onError(e as Error)
+  }
+}
+
+async function uploadMainImage(options: UploadRequestOptions) {
+  await uploadImage(options, (url) => (form.mainImage = url))
+}
 
 async function load() {
   loading.value = true
@@ -241,10 +263,20 @@ onMounted(async () => {
           <el-input v-model="form.subtitle" maxlength="100" />
         </el-form-item>
         <el-row :gutter="16">
-          <el-col :span="16">
-            <el-form-item label="主图 URL">
-              <el-input v-model="form.mainImage" placeholder="https://..." />
+          <el-col :span="10">
+            <el-form-item label="主图">
+              <el-input v-model="form.mainImage" placeholder="上传或粘贴图片 URL" />
             </el-form-item>
+          </el-col>
+          <el-col :span="4" style="padding-top: 2px">
+            <el-upload
+              :http-request="uploadMainImage"
+              :show-file-list="false"
+              accept="image/*"
+              style="display: inline-block"
+            >
+              <el-button size="small">上传图片</el-button>
+            </el-upload>
           </el-col>
           <el-col :span="8" v-if="form.mainImage">
             <el-image :src="form.mainImage" fit="cover" style="width: 56px; height: 56px; border-radius: 4px" />

@@ -15,7 +15,7 @@ public class AfterSale {
     private String asNo;
     private String orderNo;
     private Long userId;
-    /** REFUND 仅退款 / RETURN 退货退款 */
+    /** REFUND 仅退款 / RETURN_REFUND 退货退款 */
     private String type;
     private String reason;
     private String description;

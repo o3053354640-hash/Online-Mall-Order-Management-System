@@ -82,8 +82,11 @@ public class AfterSaleService {
         }
         AfterSaleType type = parseType(req.getType());
         boolean unshipped = status == OrderStatus.PAID || status == OrderStatus.PENDING_SHIPMENT;
-        if (type == AfterSaleType.RETURN && unshipped) {
+        if (type == AfterSaleType.RETURN_REFUND && unshipped) {
             throw new BizException(400, "未发货订单请申请仅退款");
+        }
+        if (type == AfterSaleType.REFUND && !unshipped) {
+            throw new BizException(400, "已发货订单请申请退货退款");
         }
         if (afterSaleMapper.countActiveByOrder(orderNo) > 0) {
             throw new BizException(400, "该订单已有进行中的售后单");
@@ -113,8 +116,8 @@ public class AfterSaleService {
         afterSaleMapper.insert(afterSale);
 
         stateMachine.transition(order, OrderStatus.AFTER_SALE, user.id(), user.username(),
-                "发起售后申请 " + afterSale.getAsNo(), uw -> {
-                });
+                "发起售后申请 " + afterSale.getAsNo(),
+                uw -> uw.set(OrderInfo::getPreStatus, status.name()));
 
         operationLogService.log(user.id(), user.username(), "AFTERSALE_APPLY", "after_sale",
                 afterSale.getAsNo(), type.name() + " " + amount, null);
@@ -204,7 +207,7 @@ public class AfterSaleService {
             throw new BizException(403, "无权操作他人售后单");
         }
         if (!AfterSaleStatus.APPROVED.name().equals(afterSale.getStatus())
-                || !AfterSaleType.RETURN.name().equals(afterSale.getType())) {
+                || !AfterSaleType.RETURN_REFUND.name().equals(afterSale.getType())) {
             throw new BizException(400, "售后单不在待寄回状态");
         }
         String extra = StringUtils.hasText(trackingNo) ? "，退回运单号 " + trackingNo : "";
@@ -317,6 +320,7 @@ public class AfterSaleService {
             } else {
                 uw.set(OrderInfo::getCompletedAt, LocalDateTime.now());
             }
+            uw.set(OrderInfo::getPreStatus, (String) null);
         });
     }
 
@@ -363,7 +367,7 @@ public class AfterSaleService {
         try {
             return AfterSaleType.valueOf(type);
         } catch (Exception e) {
-            throw new BizException(400, "售后类型必须为 REFUND 或 RETURN");
+            throw new BizException(400, "售后类型必须为 REFUND 或 RETURN_REFUND");
         }
     }
 

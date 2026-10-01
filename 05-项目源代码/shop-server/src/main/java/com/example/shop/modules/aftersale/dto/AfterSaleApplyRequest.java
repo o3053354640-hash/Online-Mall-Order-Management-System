@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 
 public class AfterSaleApplyRequest {
 
-    /** REFUND 仅退款 / RETURN 退货退款 */
+    /** REFUND 仅退款 / RETURN_REFUND 退货退款 */
     @NotBlank(message = "售后类型不能为空")
     private String type;
 

@@ -35,6 +35,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/pay/callback").permitAll()
                         // 商品图片等静态资源公开
                         .requestMatchers("/static/**").permitAll()
+                        // 上传的图片公开访问（img 标签不带 token）
+                        .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         // 商品浏览公开，其余商品操作需登录（角色在 Service 层细控）
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/products").permitAll()
                         // 管理端接口仅管理员

@@ -96,7 +96,7 @@ onMounted(load)
           <template v-if="row.status === 'PENDING'">
             <el-button link type="danger" @click="onCancel(row.asNo)">撤销申请</el-button>
           </template>
-          <template v-if="row.status === 'APPROVED' && row.type === 'RETURN'">
+          <template v-if="row.status === 'APPROVED' && row.type === 'RETURN_REFUND'">
             <div class="return-ship">
               <el-input
                 v-model="returnTracking[row.asNo]"

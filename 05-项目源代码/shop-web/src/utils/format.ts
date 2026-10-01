@@ -20,7 +20,7 @@ export const AFTER_SALE_STATUS: Record<string, { label: string; type: 'primary' 
 
 export const AFTER_SALE_TYPE: Record<string, string> = {
   REFUND: '仅退款',
-  RETURN: '退货退款',
+  RETURN_REFUND: '退货退款',
 }
 
 export function fmtMoney(v?: number | null): string {

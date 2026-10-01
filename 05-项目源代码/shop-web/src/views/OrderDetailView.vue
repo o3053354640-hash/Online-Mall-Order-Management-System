@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { afterSaleApi, logisticsApi, orderApi } from '../api'
+import http from '../api/http'
 import type { LogisticsCompany, LogisticsTrace, Order, Shipment } from '../types'
 import { fmtMoney, fmtSpec, fmtTime, ORDER_STEPS } from '../utils/format'
 import StatusTag from '../components/StatusTag.vue'
@@ -140,12 +141,29 @@ async function doShip() {
 
 function openAfterSale() {
   const unshipped = order.value ? ['PAID', 'PENDING_SHIPMENT'].includes(order.value.status) : false
-  afterSaleForm.type = unshipped ? 'REFUND' : 'RETURN'
+  afterSaleForm.type = unshipped ? 'REFUND' : 'RETURN_REFUND'
   afterSaleForm.reason = ''
   afterSaleForm.description = ''
   afterSaleForm.voucherImages = ''
   afterSaleForm.amount = order.value?.payAmount || 0
   afterSaleVisible.value = true
+}
+
+const voucherList = computed(() =>
+  afterSaleForm.voucherImages ? afterSaleForm.voucherImages.split(',').filter(Boolean) : [],
+)
+
+async function uploadVoucher(options: { file: File; onSuccess: (...args: any[]) => void; onError: (...args: any[]) => void }) {
+  try {
+    const fd = new FormData()
+    fd.append('file', options.file)
+    const data = await http.post<{ url: string }>('/files/upload', fd)
+    afterSaleForm.voucherImages = voucherList.value.concat(data.url).join(',')
+    ElMessage.success('凭证上传成功')
+    options.onSuccess(data)
+  } catch (e) {
+    options.onError(e as Error)
+  }
 }
 
 async function submitAfterSale() {
@@ -325,8 +343,8 @@ onMounted(load)
       <el-form label-width="90px">
         <el-form-item label="售后类型">
           <el-radio-group v-model="afterSaleForm.type">
-            <el-radio-button value="REFUND">仅退款</el-radio-button>
-            <el-radio-button value="RETURN" :disabled="afterSaleUnshipped">退货退款</el-radio-button>
+            <el-radio-button value="REFUND" :disabled="!afterSaleUnshipped">仅退款</el-radio-button>
+            <el-radio-button value="RETURN_REFUND" :disabled="afterSaleUnshipped">退货退款</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="退款金额">
@@ -340,7 +358,21 @@ onMounted(load)
           <el-input v-model="afterSaleForm.description" type="textarea" :rows="2" maxlength="200" show-word-limit />
         </el-form-item>
         <el-form-item label="凭证图片">
-          <el-input v-model="afterSaleForm.voucherImages" placeholder="图片 URL，多个用英文逗号分隔（选填）" />
+          <div>
+            <el-upload :http-request="uploadVoucher" :show-file-list="false" accept="image/*" multiple>
+              <el-button size="small">上传凭证</el-button>
+            </el-upload>
+            <div v-if="voucherList.length" style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap">
+              <el-image
+                v-for="u in voucherList"
+                :key="u"
+                :src="u"
+                fit="cover"
+                style="width: 64px; height: 64px; border-radius: 4px"
+                :preview-src-list="voucherList"
+              />
+            </div>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
