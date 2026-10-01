@@ -1,0 +1,49 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: shop-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/shop_order?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: Root@123456
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:schema.sql
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+shop:
+  jwt:
+    # 仅用于本地开发演示，生产环境通过环境变量覆盖
+    secret: shop-dev-jwt-secret-please-change-in-prod-0123456789
+    expire-minutes: 120
+  pay:
+    # 模拟支付网关回调验签密钥（HMAC-SHA256）
+    callback-secret: shop-dev-pay-callback-secret
+  order:
+    unpaid-timeout-minutes: 30
+    auto-receive-days: 10
+    auto-complete-days: 7
+
+logging:
+  level:
+    com.example.shop: info
