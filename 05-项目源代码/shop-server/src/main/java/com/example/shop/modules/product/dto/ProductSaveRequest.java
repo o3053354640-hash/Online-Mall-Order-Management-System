@@ -41,7 +41,7 @@ public class ProductSaveRequest {
         private BigDecimal price;
 
         @NotNull(message = "SKU 库存不能为空")
-        @Min(value = "0", message = "SKU 库存不能为负")
+        @Min(value = 0, message = "SKU 库存不能为负")
         private Integer stock;
 
         public Long getId() {
