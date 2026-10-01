@@ -33,6 +33,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 认证与模拟网关回调公开
                         .requestMatchers("/api/auth/login", "/api/pay/callback").permitAll()
+                        // 商品图片等静态资源公开
+                        .requestMatchers("/static/**").permitAll()
                         // 商品浏览公开，其余商品操作需登录（角色在 Service 层细控）
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/products").permitAll()
                         // 管理端接口仅管理员

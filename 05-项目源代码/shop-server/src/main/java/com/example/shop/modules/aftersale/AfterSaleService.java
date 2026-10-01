@@ -82,9 +82,6 @@ public class AfterSaleService {
         }
         AfterSaleType type = parseType(req.getType());
         boolean unshipped = status == OrderStatus.PAID || status == OrderStatus.PENDING_SHIPMENT;
-        if (type == AfterSaleType.REFUND && !unshipped) {
-            throw new BizException(400, "已发货订单请申请退货退款");
-        }
         if (type == AfterSaleType.RETURN && unshipped) {
             throw new BizException(400, "未发货订单请申请仅退款");
         }

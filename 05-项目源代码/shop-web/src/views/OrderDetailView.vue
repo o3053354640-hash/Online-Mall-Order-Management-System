@@ -325,7 +325,7 @@ onMounted(load)
       <el-form label-width="90px">
         <el-form-item label="售后类型">
           <el-radio-group v-model="afterSaleForm.type">
-            <el-radio-button value="REFUND" :disabled="!afterSaleUnshipped">仅退款</el-radio-button>
+            <el-radio-button value="REFUND">仅退款</el-radio-button>
             <el-radio-button value="RETURN" :disabled="afterSaleUnshipped">退货退款</el-radio-button>
           </el-radio-group>
         </el-form-item>
