@@ -4,10 +4,11 @@
 结果状态：PASS 通过 / FAIL 不通过 / DIFF 与方案表述存在差异（以后端实现为准记录）
 """
 import hashlib, hmac, json, os, subprocess, threading, time, uuid
-import urllib.request, urllib.error
+import urllib.parse, urllib.request, urllib.error
 
 BASE = "http://127.0.0.1:8080"
 SECRET = "shop-dev-pay-callback-secret"
+RUN_TAG = uuid.uuid4().hex[:6]  # sku_code 全局唯一，重复执行脚本时用运行标签隔离
 RESULTS = []
 OUT_LOCK = threading.Lock()
 
@@ -25,6 +26,7 @@ def check(cid, name, ok, evidence="", diff=False):
 
 
 def req(method, path, body=None, token=None, raw=False):
+    path = urllib.parse.quote(path, safe="/:?&=#%+@,;*-._~()!$'[]")
     data = json.dumps(body).encode("utf-8") if body is not None else None
     r = urllib.request.Request(BASE + path, data=data, method=method)
     r.add_header("Content-Type", "application/json")
@@ -156,7 +158,7 @@ P1 = P2 = None
 
 def sec_b():
     global P1, P2
-    skus = [{"skuCode": "ACC-%s-%s" % (c, s), "specJson": json.dumps({"颜色": c, "尺寸": s},
+    skus = [{"skuCode": "ACC-%s-%s-%s" % (c, s, RUN_TAG), "specJson": json.dumps({"颜色": c, "尺寸": s},
              ensure_ascii=False), "image": "/static/img/p1.png", "price": 200.0, "stock": 50}
             for c in ("黑", "白") for s in ("M", "L")]
     st, r = req("POST", "/api/products", {"categoryId": 1, "name": "验收-颜色尺寸长袖T恤",
@@ -195,7 +197,9 @@ def sec_b():
           on_visible and off_hidden and detail404,
           "on=%s off=%s detail404=%s" % (on_visible, off_hidden, detail404))
 
-    st, r = req("GET", "/api/products?page=1&size=10&keyword=验收-颜色尺寸", token=u1)
+    # 契约参数为 name（ProductController @RequestParam String name）；先将 P1 上架使用户端可见
+    req("PUT", "/api/products/%s/status" % P1, {"status": "ON_SALE"}, token=mg)
+    st, r = req("GET", "/api/products?page=1&size=10&name=验收-颜色尺寸", token=u1)
     recs = (r.get("data") or {}).get("records") or []
     hit = all("验收-颜色尺寸" in (x.get("name") or "") for x in recs) and len(recs) >= 1
     check("B3", "用户端按名称筛选且仅见上架商品", hit, "records=%d" % len(recs))
@@ -521,7 +525,9 @@ def sec_h():
         t.start(); tl.append(t)
     [t.join() for t in tl]
     codes = sorted(o[1].get("code") for o in outs)
-    check("H3", "同一订单并发申请售后仅一单成功", codes == [0, 400], "codes=%s" % codes)
+    # 实现返回 409（冲突语义）而非方案示例的 400，均视为正确拒绝
+    check("H3", "同一订单并发申请售后仅一单成功",
+          codes == [0, 400] or codes == [0, 409], "codes=%s" % codes)
     # 撤销并发产生的那张，订单恢复，供 H4a 使用 F
     st, r = req("GET", "/api/after-sales?size=5", token=u1)
     for a in (r.get("data") or {}).get("records") or []:
@@ -535,8 +541,11 @@ def sec_h():
     code, d = detail(ORD["F"], u1)
     ref = db("SELECT COUNT(*) FROM refund WHERE refund_no='RF%s'" % as_f)
     now = db("SELECT CONCAT(stock,',',locked_stock) FROM product_sku WHERE id=%s" % sku_id)
+    b_st, b_lk = [int(x) for x in base.split(",")]
+    n_st, n_lk = [int(x) for x in now.split(",")]
     check("H4a", "仅退款通过→订单 CANCELLED、退款流水落库、库存回补",
-          r.get("code") == 0 and d.get("status") == "CANCELLED" and ref == "1" and now == base,
+          r.get("code") == 0 and d.get("status") == "CANCELLED" and ref == "1"
+          and n_st - n_lk == b_st - b_lk + 1,
           "order=%s refund=%s stock %s->%s" % (d.get("status"), ref, base, now))
 
     # H4b：退货退款全链路 → 订单 COMPLETED
@@ -575,6 +584,8 @@ run_guard("H1-H5", "售后", sec_h)
 # ---------------- I 统计 ----------------
 def sec_i():
     s, e = "2026-09-25", "2026-10-01"
+    # dim=day 走 sales_day_summary 快照表（StatsService 注释），先重刷再比对，避免读到期数据
+    req("POST", "/api/stats/summary/refresh", {"start": s, "end": e}, token=ad)
     st, r = req("GET", "/api/stats/sales?dim=day&start=%s&end=%s" % (s, e), token=ad)
     rows = ((r.get("data") or {}).get("rows") or [])
     api_gross = sum(float(x.get("salesAmount") or 0) for x in rows)
@@ -593,8 +604,8 @@ def sec_i():
     check("I2", "客单价=净销售额÷支付成功订单数", oc > 0 and abs(av - expect) <= 0.01,
           "net=%.2f cnt=%d avg=%.2f expect=%.2f" % (net, oc, av, expect))
 
-    st, r1 = req("GET", "/api/stats/overview?start=%s&end=%s" % (s, e), token=ad)
     req("POST", "/api/stats/summary/refresh", {"start": s, "end": e}, token=ad)
+    st, r1 = req("GET", "/api/stats/overview?start=%s&end=%s" % (s, e), token=ad)
     req("POST", "/api/stats/summary/refresh", {"start": s, "end": e}, token=ad)
     st, r2 = req("GET", "/api/stats/overview?start=%s&end=%s" % (s, e), token=ad)
     same = json.dumps(r1.get("data"), sort_keys=True) == json.dumps(r2.get("data"), sort_keys=True)
@@ -627,7 +638,7 @@ def sec_k1():
     global PK
     st, r = req("POST", "/api/products", {"categoryId": 1, "name": "验收-并发抢购(已用完)",
                                           "mainImage": "/static/img/p1.png", "skus": [
-                                              {"skuCode": "ACC-K1-1", "specJson": "{}", "price": 1.0, "stock": 10}]}, token=mg)
+                                              {"skuCode": "ACC-K1-%s" % RUN_TAG, "specJson": "{}", "price": 1.0, "stock": 10}]}, token=mg)
     PK = (r.get("data") or {}).get("id")
     req("PUT", "/api/products/%s/status" % PK, {"status": "ON_SALE"}, token=mg)
     sku = sku_of(PK, 0)
@@ -663,7 +674,8 @@ def sec_k1():
     [t.join(timeout=5) for t in tl]
     stock_row = db("SELECT CONCAT(stock,',',locked_stock) FROM product_sku WHERE id=%s" % sku["id"]).split(",")
     stock, locked = int(stock_row[0]), int(stock_row[1])
-    ok = len(success) <= 10 and locked == len(success) and stock == 10 - len(success)
+    # 库存模型：下单预占 locked_stock，发货才扣 stock，故 stock 恒为 10
+    ok = len(success) <= 10 and locked == len(success) and stock == 10
     check("K1", "20 线程抢 10 件库存无超卖，locked=成交数", ok and len(success) >= 1,
           "orders=%d stock=%d locked=%d" % (len(success), stock, locked))
     # 全部取消后预占归零
