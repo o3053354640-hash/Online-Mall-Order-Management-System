@@ -151,7 +151,7 @@ st, r = req("GET", "/api/orders/%s" % order_b, token=u1)
 check("确认收货后=已收货(RECEIVED)", ec(r, st) == 0 and r["data"]["status"] == "RECEIVED", r["data"]["status"])
 
 st, r = req("POST", "/api/orders/%s/after-sales" % order_b,
-            {"type": "RETURN", "reason": "商品有质量问题", "description": "开箱破损",
+            {"type": "RETURN_REFUND", "reason": "商品有质量问题", "description": "开箱破损",
              "voucherImages": "[\"https://example.com/v1.jpg\"]"}, token=u1)
 as_no = (r.get("data") or {}).get("asNo")
 check("发起退货退款", ec(r, st) == 0 and as_no, r)
