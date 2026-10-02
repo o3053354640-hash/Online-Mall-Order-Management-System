@@ -11,7 +11,6 @@ import com.example.shop.security.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -35,7 +34,8 @@ public class AuthService {
         this.operationLogService = operationLogService;
     }
 
-    @Transactional
+    // 不加事务：密码错误时抛业务异常，Spring 默认回滚会把失败计数、锁定与登录日志一并撤销，
+    // 导致连续失败锁定永不生效（验收缺陷 2）。各写操作独立提交，成功路径 reset + log 不追求原子。
     public LoginResponse login(LoginRequest req, HttpServletRequest request) {
         User user = userMapper.selectOne(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<User>()

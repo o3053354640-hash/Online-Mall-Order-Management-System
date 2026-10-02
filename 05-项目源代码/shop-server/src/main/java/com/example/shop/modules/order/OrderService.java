@@ -30,7 +30,9 @@ import com.example.shop.modules.shipment.mapper.ShipmentMapper;
 import com.example.shop.security.LoginUser;
 import com.example.shop.security.SecurityUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -83,7 +85,8 @@ public class OrderService {
      * 从购物车勾选项创建订单（单事务：预占库存 → 写订单 → 清理购物车）。
      * 幂等：requestId 命中唯一索引时直接返回已有订单。
      */
-    @Transactional
+    // READ_COMMITTED：并发重复提交命中唯一索引后需重查已提交订单（REPEATABLE READ 快照下不可见），见 create 内兜底逻辑
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> create(OrderCreateRequest req) {
         LoginUser user = SecurityUtils.current();
         SecurityUtils.requireRole(RoleEnum.USER);
@@ -173,7 +176,26 @@ public class OrderService {
         order.setRemark(req.getRemark());
         order.setRefundAmount(BigDecimal.ZERO);
         order.setVersion(0);
-        orderMapper.insert(order);
+        try {
+            orderMapper.insert(order);
+        } catch (DuplicateKeyException e) {
+            // 并发幂等竞态兜底：先查再插在并发下会同时通过，唯一索引拦截后释放本事务预占库存，返回已存在订单
+            if (!StringUtils.hasText(req.getRequestId())) {
+                throw e;
+            }
+            for (OrderItem item : orderItems) {
+                productSkuMapper.releaseStock(item.getSkuId(), item.getQuantity());
+            }
+            OrderInfo exist = orderMapper.selectOne(new LambdaQueryWrapper<OrderInfo>()
+                    .eq(OrderInfo::getRequestId, req.getRequestId())
+                    .eq(OrderInfo::getUserId, user.id()));
+            if (exist == null) {
+                throw e;
+            }
+            Map<String, Object> view = detail(exist.getOrderNo());
+            view.put("duplicated", true);
+            return view;
+        }
 
         for (OrderItem item : orderItems) {
             item.setOrderId(order.getId());

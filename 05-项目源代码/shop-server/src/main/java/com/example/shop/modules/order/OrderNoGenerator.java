@@ -2,7 +2,6 @@ package com.example.shop.modules.order;
 
 import com.example.shop.modules.order.mapper.OrderSeqMapper;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -23,17 +22,19 @@ public class OrderNoGenerator {
     }
 
     /**
-     * 使用独立事务发号，避免主事务回滚导致序列空洞扩大。
+     * 加入当前事务发号（REQUIRED），禁止改用 REQUIRES_NEW：
+     * 下单主事务此时持有 SKU 行锁并占用 1 个连接，REQUIRES_NEW 还需再申请 1 个连接，
+     * 当并发数达到连接池上限时形成"行锁 ↔ 连接"死锁（验收缺陷 K1 根因）。
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public String next() {
         return nextForDate(LocalDate.now());
     }
 
     /**
-     * 指定日期发号（种子数据用）。
+     * 指定日期发号（种子数据用）。经 next() 调用时共享其事务边界；
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public String nextForDate(LocalDate day) {
         String date = day.format(DAY);
         orderSeqMapper.upsert(date);

@@ -79,7 +79,14 @@ public class PayService {
                 .orderByDesc(Payment::getId).last("LIMIT 1"));
         if (payment == null) {
             payment = new Payment();
-            payment.setPayNo("PAY" + orderNo);
+            // 首次支付用确定性单号；失败重付为每次尝试生成新流水号，避免与已 FAILED 流水撞 pay_no 唯一索引
+            String payNo = "PAY" + orderNo;
+            Long attempts = paymentMapper.selectCount(new LambdaQueryWrapper<Payment>()
+                    .eq(Payment::getOrderNo, orderNo));
+            if (attempts != null && attempts > 0) {
+                payNo = payNo + "-R" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+            }
+            payment.setPayNo(payNo);
             payment.setOrderNo(orderNo);
             payment.setUserId(user.id());
             payment.setChannel(ch);
@@ -174,8 +181,9 @@ public class PayService {
      */
     public Map<String, String> buildMockCallback(String payNo, boolean success) {
         Map<String, String> params = new HashMap<>();
+        Payment payment = paymentMapper.selectOne(new LambdaQueryWrapper<Payment>().eq(Payment::getPayNo, payNo));
         params.put("payNo", payNo);
-        params.put("orderNo", payNo.substring(3));
+        params.put("orderNo", payment != null ? payment.getOrderNo() : payNo.substring(3));
         params.put("result", success ? "SUCCESS" : "FAIL");
         params.put("tradeNo", success ? "MOCK" + UUID.randomUUID().toString().replace("-", "").substring(0, 20) : "");
         params.put("failReason", success ? "" : "余额不足");
