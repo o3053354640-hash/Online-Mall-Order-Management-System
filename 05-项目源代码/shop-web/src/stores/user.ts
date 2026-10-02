@@ -30,6 +30,14 @@ export const useUserStore = defineStore('user', {
       this.menus = data.menus
       localStorage.setItem('shop_token', data.token)
     },
+    /** 自助注册：后端注册成功即签发 token，落地方式与登录一致 */
+    async register(username: string, password: string, nickname?: string) {
+      const data = await authApi.register(username, password, nickname)
+      this.token = data.token
+      this.user = data.user
+      this.menus = data.menus
+      localStorage.setItem('shop_token', data.token)
+    },
     async fetchMe() {
       const data = await authApi.me()
       this.user = data.user

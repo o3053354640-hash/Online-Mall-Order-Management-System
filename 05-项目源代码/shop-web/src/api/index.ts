@@ -22,6 +22,12 @@ import type {
 export const authApi = {
   login: (username: string, password: string) =>
     http.post<{ token: string; user: UserInfo; menus: string[] }>('/auth/login', { username, password }),
+  register: (username: string, password: string, nickname?: string) =>
+    http.post<{ token: string; user: UserInfo; menus: string[] }>('/auth/register', {
+      username,
+      password,
+      nickname,
+    }),
   me: () => http.get<{ user: UserInfo; menus: string[] }>('/auth/me'),
 }
 

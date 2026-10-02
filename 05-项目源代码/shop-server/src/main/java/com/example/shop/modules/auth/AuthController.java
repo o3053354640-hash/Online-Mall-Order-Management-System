@@ -1,6 +1,7 @@
 package com.example.shop.modules.auth;
 
 import com.example.shop.common.Result;
+import com.example.shop.modules.auth.dto.RegisterRequest;
 import com.example.shop.modules.auth.dto.LoginRequest;
 import com.example.shop.modules.auth.dto.LoginResponse;
 import com.example.shop.security.LoginUser;
@@ -29,6 +30,11 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
         return Result.ok(authService.login(req, request));
+    }
+
+    @PostMapping("/register")
+    public Result<LoginResponse> register(@Valid @RequestBody RegisterRequest req, HttpServletRequest request) {
+        return Result.ok(authService.register(req, request));
     }
 
     @GetMapping("/me")

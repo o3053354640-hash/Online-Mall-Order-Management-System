@@ -3,14 +3,17 @@ package com.example.shop.modules.auth;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.example.shop.common.BizException;
 import com.example.shop.common.enums.RoleEnum;
+import com.example.shop.modules.auth.dto.RegisterRequest;
 import com.example.shop.modules.auth.dto.LoginRequest;
 import com.example.shop.modules.auth.dto.LoginResponse;
 import com.example.shop.modules.auth.entity.User;
 import com.example.shop.modules.auth.mapper.UserMapper;
 import com.example.shop.security.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 
@@ -76,6 +79,33 @@ public class AuthService {
         return new LoginResponse(token,
                 new LoginResponse.UserInfo(user.getId(), user.getUsername(), user.getNickname(), user.getRole()),
                 MenuFactory.menusOf(role));
+    }
+
+    /**
+     * 用户自助注册：仅开放 USER 角色，注册成功直接签发 token（注册即登录）。
+     * 不加事务：与 login 同一考量，业务异常回滚会撤销注册日志，各写操作独立提交即可。
+     */
+    public LoginResponse register(RegisterRequest req, HttpServletRequest request) {
+        User user = new User();
+        user.setUsername(req.getUsername());
+        user.setPassword(passwordEncoder.encode(req.getPassword()));
+        user.setNickname(StringUtils.hasText(req.getNickname()) ? req.getNickname().trim() : req.getUsername());
+        user.setRole(RoleEnum.USER.name());
+        user.setStatus("ENABLED");
+        user.setFailedCount(0);
+        try {
+            userMapper.insert(user);
+        } catch (DuplicateKeyException e) {
+            // username 唯一索引兜底：并发注册同名账号时统一表现为"已被占用"
+            throw new BizException(409, "用户名已被占用");
+        }
+        operationLogService.log(user.getId(), user.getUsername(), "REGISTER", "user",
+                user.getId().toString(), "用户自助注册", clientIp(request));
+
+        String token = jwtUtil.generate(user.getId(), user.getUsername(), user.getNickname(), RoleEnum.USER);
+        return new LoginResponse(token,
+                new LoginResponse.UserInfo(user.getId(), user.getUsername(), user.getNickname(), user.getRole()),
+                MenuFactory.menusOf(RoleEnum.USER));
     }
 
     private String clientIp(HttpServletRequest request) {

@@ -32,7 +32,7 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // 认证与模拟网关回调公开
-                        .requestMatchers("/api/auth/login", "/api/pay/callback").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/pay/callback").permitAll()
                         // 商品图片等静态资源公开
                         .requestMatchers("/static/**").permitAll()
                         // 上传的图片公开访问（img 标签不带 token）
